@@ -6,28 +6,12 @@ import { isEnableConf } from '../../ui/src/utils'
 import { getCalcHeight, convertHeaderColumnToRows, convertHeaderToGridRows } from './util'
 import { getSlotVNs } from '../../ui/src/vn'
 
-import type { VxeTablePrivateMethods, VxeTableConstructor, VxeTableMethods, VxeTableDefines } from '../../../types'
+import type { VxeTablePrivateMethods, VxeTableConstructor, VxeTableMethods, VxeTableDefines, VxeGlobalRendererHandles } from '../../../types'
 
 const { renderer, renderEmptyElement } = VxeUI
 
 const sourceType = 'table'
 const renderType = 'header'
-
-function getColumnFirstChild (column: VxeTableDefines.ColumnInfo): VxeTableDefines.ColumnInfo {
-  const { children } = column
-  if (children && children.length) {
-    return getColumnFirstChild(children[0])
-  }
-  return column
-}
-
-function getColumnLastChild (column: VxeTableDefines.ColumnInfo): VxeTableDefines.ColumnInfo {
-  const { children } = column
-  if (children && children.length) {
-    return getColumnLastChild(children[children.length - 1])
-  }
-  return column
-}
 
 export default defineVxeComponent({
   name: 'VxeTableHeader',
@@ -45,7 +29,7 @@ export default defineVxeComponent({
     const $xeTable = inject('$xeTable', {} as VxeTableConstructor & VxeTableMethods & VxeTablePrivateMethods)
 
     const { xID, props: tableProps, reactData: tableReactData, internalData: tableInternalData } = $xeTable
-    const { computeColumnOpts, computeColumnDragOpts, computeCellOpts, computeMouseOpts, computeHeaderCellOpts, computeDefaultRowHeight, computeVirtualXOpts, computeFloatingFilterOpts } = $xeTable.getComputeMaps()
+    const { computeColumnOpts, computeColumnDragOpts, computeCellOpts, computeMouseOpts, computeHeaderCellOpts, computeDefaultRowHeight, computeVirtualXOpts, computeFloatingFilterOpts, computeIsHeaderRenderOptimize } = $xeTable.getComputeMaps()
 
     const headerColumn = ref<VxeTableDefines.ColumnInfo[][]>([])
 
@@ -203,15 +187,13 @@ export default defineVxeComponent({
         if (showCustomHeader) {
           // custom
         } else if (isColGroup && !isLastRow) {
-          const firstCol = getColumnFirstChild(column)
-          const lastCol = getColumnLastChild(column)
-          if (firstCol && lastCol && firstCol.id !== lastCol.id) {
-            const firstColRest = fullColumnIdData[firstCol.id]
-            const lastColRest = fullColumnIdData[lastCol.id]
-            if (firstColRest && lastColRest) {
-              tcStyle.width = `${lastColRest.oLeft - firstColRest.oLeft + lastCol.renderWidth}px`
+          let childWidth = 0
+          XEUtils.eachTree(column.children, (childRow) => {
+            if (childRow.visible && (!childRow.children || !childRow.children.length)) {
+              childWidth += childRow.renderWidth
             }
-          }
+          })
+          tcStyle.width = `${childWidth}px`
         }
 
         return h('th', {
@@ -369,13 +351,7 @@ export default defineVxeComponent({
                 }, flSlot
                   ? $xeTable.callSlot(flSlot, cellParams)
                   : (rtFloatingFilter && firstFilterOption
-                      ? getSlotVNs(rtFloatingFilter(filterRender, {
-                        $table: $xeTable,
-                        option: firstFilterOption,
-                        column: column as any,
-                        columnIndex,
-                        $columnIndex
-                      }))
+                      ? getSlotVNs(rtFloatingFilter(filterRender, cellParams as unknown as VxeGlobalRendererHandles.RenderTableFloatingFilterParams))
                       : []))
               ])
         ])
@@ -383,10 +359,9 @@ export default defineVxeComponent({
     }
 
     const renderHeads = (isGroup: boolean, isOptimizeMode: boolean, headerGroups: VxeTableDefines.ColumnInfo[][]) => {
-      const { fixedType, fixedColumn } = props
+      const { fixedType } = props
 
       const { headerRowClassName, headerRowStyle } = tableProps
-      const { visibleColumn } = tableInternalData
       const floatingFilterOpts = computeFloatingFilterOpts.value
       const rowVNs = headerGroups.map((cols, $rowIndex) => {
         const params = { $table: $xeTable, $rowIndex, fixed: fixedType, type: renderType }
@@ -407,7 +382,7 @@ export default defineVxeComponent({
             class: [
               'vxe-header--row'
             ]
-          }, renderFilterRows(isOptimizeMode, isOptimizeMode && fixedType ? fixedColumn as VxeTableDefines.ColumnInfo[] : visibleColumn))
+          }, renderFilterRows(isOptimizeMode, headerGroups[headerGroups.length - 1]))
         )
       }
 
@@ -416,27 +391,19 @@ export default defineVxeComponent({
 
     const renderVN = () => {
       const { fixedType, fixedColumn, tableColumn } = props
-      const { mouseConfig, showHeaderOverflow: allColumnHeaderOverflow, spanMethod, footerSpanMethod } = tableProps
+      const { mouseConfig } = tableProps
       const { isGroup, isColLoading, overflowX, scrollXLoad, dragCol } = tableReactData
       const { visibleColumn, fullColumnIdData } = tableInternalData
 
       const mouseOpts = computeMouseOpts.value
+      const isHeaderRenderOptimize = computeIsHeaderRenderOptimize.value
       let renderHeaderList = headerColumn.value || []
       let renderColumnList = tableColumn as VxeTableDefines.ColumnInfo[]
-      let isOptimizeMode = false
+      const isOptimizeMode = isHeaderRenderOptimize
 
       if (isGroup) {
         renderColumnList = visibleColumn
       } else {
-        // 如果是使用优化模式
-        if (scrollXLoad && allColumnHeaderOverflow) {
-          if (spanMethod || footerSpanMethod) {
-            // 如果不支持优化模式
-          } else {
-            isOptimizeMode = true
-          }
-        }
-
         if (!isOptimizeMode || (!isColLoading && (fixedType || !overflowX))) {
           renderColumnList = visibleColumn
         }

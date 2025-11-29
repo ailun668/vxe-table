@@ -13,7 +13,7 @@
 [![pull requests closed](https://img.shields.io/github/issues-pr-closed/x-extends/vxe-table.svg)](https://github.com/x-extends/vxe-table/pulls?q=is%3Apr+is%3Aclosed)
 [![npm license](https://img.shields.io/github/license/mashape/apistatus.svg)](LICENSE)
 
-一个基于 [Vxe UI](https://github.com/x-extends/vxe-pc-ui) 的 PC 端表格组件，支持增删改查的可编辑表格，支持复制粘贴、数据透视表、虚拟列表高性能的企业级表格解决方案
+一个基于 [Vxe UI](https://github.com/x-extends/vxe-pc-ui) 的 PC 端表格组件，支持增删改查的可编辑表格，支持 Excel 复制粘贴、数据透视表、虚拟列表高性能的企业级表格解决方案
 
 * 设计理念
   * 面向现代浏览器，不支持 IE
@@ -22,7 +22,7 @@
 
 * 版本说明
   * **V4**
-    * [x] v3.17 优化触摸板操作；重构筛选，更简单配置功能更强大
+    * [x] v3.17 优化触摸板操作；重构筛选渲染，配置更简单功能更强大
     * [x] v3.16 适配 Gantt 甘特图
     * [x] v3.15 优化虚拟渲染，降低内存的占用率
     * [x] v4.14 重构虚拟渲染，提高渲染与拖拽效果流畅度
@@ -32,7 +32,7 @@
     * [x] v4.7 基于 vue3.2+，内部重构，拆分 Table 库和 UI 库，只支持现代浏览器，不支持 IE
     * [x] ~~v4.0 基于 vue3.2+，只支持现代浏览器，不支持 IE（2020-03-01 ~ 2024-12-01 已停止维护）~~
   * **V3**
-    * [x] v3.19 优化触摸板操作；重构筛选，更简单配置功能更强大
+    * [x] v3.19 优化触摸板操作；重构筛选渲染，配置更简单功能更强大
     * [x] v3.18 适配 Gantt 甘特图
     * [x] v3.17 优化虚拟渲染，降低内存的占用率
     * [x] v3.16 重构虚拟渲染，提高渲染与拖拽效果流畅度

@@ -312,15 +312,17 @@ hooks.add('tableExportModule', {
 
     const getSeq = (cellValue: any, row: any, $rowIndex: number, column: VxeTableDefines.ColumnInfo, $columnIndex: number) => {
       const seqOpts = computeSeqOpts.value
-      const seqMethod = seqOpts.seqMethod || (column as any).seqMethod
-      if (seqMethod) {
-        return seqMethod({
+      const seqMd = seqOpts.seqMethod || (column as any).seqMethod
+      if (seqMd) {
+        return seqMd({
           $table: $xeTable,
           row,
           rowIndex: $xeTable.getRowIndex(row),
+          _rowIndex: $xeTable.getVTRowIndex(row),
           $rowIndex,
           column,
           columnIndex: $xeTable.getColumnIndex(column),
+          _columnIndex: $xeTable.getVTColumnIndex(column),
           $columnIndex
         })
       }
@@ -515,15 +517,12 @@ hooks.add('tableExportModule', {
       if (!footLabelMethod) {
         footLabelMethod = columnOpts.footerExportMethod
       }
-      const _columnIndex = $xeTable.getVTColumnIndex(column)
       if (footLabelMethod) {
+        const _columnIndex = $xeTable.getVTColumnIndex(column)
         return footLabelMethod({ $table: $xeTable, items: row, itemIndex: _columnIndex, row, _columnIndex, column, options: opts })
       }
-      // 兼容老模式
-      if (XEUtils.isArray(row)) {
-        return XEUtils.toValueString(row[_columnIndex])
-      }
-      return XEUtils.get(row, column.field)
+      const cellValue = $xeTable.getFooterCellLabel(row, column)
+      return cellValue
     }
 
     const toCsv = ($xeTable: VxeTableConstructor & VxeTablePrivateMethods, opts: VxeTablePropTypes.ExportHandleOptions, columns: VxeTableDefines.ColumnInfo[], datas: any[]) => {
@@ -893,7 +892,7 @@ hooks.add('tableExportModule', {
             let loadRest
             if (opts.mode === 'insert' || opts.mode === 'insertBottom') {
               loadRest = $xeTable.insertAt(data, -1)
-            } if (opts.mode === 'insertTop') {
+            } else if (opts.mode === 'insertTop') {
               loadRest = $xeTable.insert(data)
             } else {
               loadRest = $xeTable.reloadData(data)

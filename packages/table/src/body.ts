@@ -2,7 +2,7 @@ import { h, ref, Ref, PropType, inject, nextTick, onMounted, onUnmounted } from 
 import { defineVxeComponent } from '../../ui/src/comp'
 import XEUtils from 'xe-utils'
 import { VxeUI } from '../../ui'
-import { getOffsetSize, calcTreeLine, getRowid, createHandleGetRowId, getCellRestHeight } from './util'
+import { getRowid, createHandleGetRowId, getCellRestHeight } from './util'
 import { updateCellTitle, getPropClass } from '../../ui/src/dom'
 import { isEnableConf } from '../../ui/src/utils'
 import { getSlotVNs } from '../../ui/src/vn'
@@ -29,7 +29,7 @@ export default defineVxeComponent({
     const $xeTable = inject('$xeTable', {} as VxeTableConstructor & VxeTablePrivateMethods)
 
     const { xID, props: tableProps, context: tableContext, reactData: tableReactData, internalData: tableInternalData } = $xeTable
-    const { computeEditOpts, computeMouseOpts, computeCellOffsetWidth, computeAreaOpts, computeDefaultRowHeight, computeEmptyOpts, computeTooltipOpts, computeRadioOpts, computeExpandOpts, computeTreeOpts, computeCheckboxOpts, computeCellOpts, computeValidOpts, computeRowOpts, computeColumnOpts, computeRowDragOpts, computeResizableOpts, computeVirtualXOpts, computeVirtualYOpts } = $xeTable.getComputeMaps()
+    const { computeEditOpts, computeMouseOpts, computeCellOffsetWidth, computeAreaOpts, computeDefaultRowHeight, computeEmptyOpts, computeTooltipOpts, computeRadioOpts, computeExpandOpts, computeTreeOpts, computeCheckboxOpts, computeCellOpts, computeValidOpts, computeRowOpts, computeColumnOpts, computeRowDragOpts, computeResizableOpts, computeVirtualXOpts, computeVirtualYOpts, computeIsBodyRenderOptimize } = $xeTable.getComputeMaps()
 
     const refElem = ref() as Ref<HTMLDivElement>
     const refBodyScroll = ref() as Ref<HTMLDivElement>
@@ -49,22 +49,37 @@ export default defineVxeComponent({
 
     const renderLine = (rowid: string, params: VxeTableDefines.CellRenderBodyParams, cellHeight: number): VxeComponentSlotType[] => {
       const { column } = params
-      const { afterFullData } = tableInternalData
       const { treeConfig } = tableProps
+      const cellOpts = computeCellOpts.value
+      const rowOpts = computeRowOpts.value
+      const defaultRowHeight = computeDefaultRowHeight.value
       const treeOpts = computeTreeOpts.value
       const { slots, treeNode } = column
       const { fullAllDataRowIdData } = tableInternalData
-      if (slots && (slots as any).line) {
-        return $xeTable.callSlot((slots as any).line, params)
-      }
-      const rowRest = fullAllDataRowIdData[rowid]
-      let rLevel = 0
-      let prevRow = null
-      if (rowRest) {
-        rLevel = rowRest.level
-        prevRow = rowRest.items[rowRest.treeIndex - 1]
-      }
       if (treeConfig && treeNode && (treeOpts.showLine || treeOpts.line)) {
+        if (slots && (slots as any).line) {
+          return $xeTable.callSlot((slots as any).line, params)
+        }
+        const rowRest = fullAllDataRowIdData[rowid]
+        let rLevel = 0
+        let prevRow = null
+        let parentRow = null
+        let lineHeight = ''
+        if (rowRest) {
+          rLevel = rowRest.level
+          prevRow = rowRest.items[rowRest.treeIndex - 1]
+          parentRow = rowRest.parent
+        }
+        if (!rLevel && !treeOpts.showRootLine) {
+          return []
+        }
+        if (prevRow) {
+          const prevRowRest = fullAllDataRowIdData[getRowid($xeTable, prevRow)] || {}
+          lineHeight = `${prevRowRest.lineHeight || 0}px`
+        } else if (rLevel && parentRow) {
+          const parentRowRest = fullAllDataRowIdData[getRowid($xeTable, parentRow)] || {}
+          lineHeight = `calc(-1em + ${Math.floor(cellHeight / 2 + getCellRestHeight(parentRowRest, cellOpts, rowOpts, defaultRowHeight) / 2)}px)`
+        }
         return [
           h('div', {
             key: 'tl',
@@ -73,9 +88,9 @@ export default defineVxeComponent({
             h('div', {
               class: 'vxe-tree--line',
               style: {
-                height: `${getRowid($xeTable, afterFullData[0]) === rowid ? 1 : calcTreeLine(params, prevRow)}px`,
+                height: lineHeight,
                 bottom: `-${Math.floor(cellHeight / 2)}px`,
-                left: `${(rLevel * treeOpts.indent) + (rLevel ? 2 - getOffsetSize($xeTable) : 0) + 16}px`
+                left: `calc(${(rLevel * treeOpts.indent)}px + 1em)`
               }
             })
           ])
@@ -714,24 +729,16 @@ export default defineVxeComponent({
       const $xeGantt = $xeTable.xeGantt
 
       const { fixedColumn, fixedType, tableColumn } = props
-      const { spanMethod, footerSpanMethod, mouseConfig } = tableProps
-      const { isGroup, tableData, isColLoading, overflowX, scrollXLoad, scrollYLoad, isAllOverflow, expandColumn, dragRow, dragCol } = tableReactData
+      const { mouseConfig } = tableProps
+      const { isGroup, tableData, isColLoading, overflowX, scrollXLoad, scrollYLoad, dragRow, dragCol } = tableReactData
       const { visibleColumn, fullAllDataRowIdData, fullColumnIdData } = tableInternalData
       const emptyOpts = computeEmptyOpts.value
       const mouseOpts = computeMouseOpts.value
-      const expandOpts = computeExpandOpts.value
+      const isBodyRenderOptimize = computeIsBodyRenderOptimize.value
 
       let renderDataList = tableData
       let renderColumnList = tableColumn as VxeTableDefines.ColumnInfo[]
-      let isOptimizeMode = false
-      // 如果是使用优化模式
-      if (scrollXLoad || scrollYLoad || isAllOverflow) {
-        if ((expandColumn && expandOpts.mode !== 'fixed') || spanMethod || footerSpanMethod) {
-          // 如果不支持优化模式
-        } else {
-          isOptimizeMode = true
-        }
-      }
+      const isOptimizeMode = isBodyRenderOptimize
 
       if (!isColLoading && (fixedType || !overflowX)) {
         renderColumnList = visibleColumn
@@ -806,12 +813,6 @@ export default defineVxeComponent({
         }
       }
 
-      const ons: Record<string, any> = {
-        onScroll (evnt: Event) {
-          $xeTable.triggerBodyScrollEvent(evnt, fixedType)
-        }
-      }
-
       return h('div', {
         ref: refElem,
         class: ['vxe-table--body-wrapper', fixedType ? `fixed-${fixedType}--wrapper` : 'body--wrapper'],
@@ -820,7 +821,9 @@ export default defineVxeComponent({
         h('div', {
           ref: refBodyScroll,
           class: 'vxe-table--body-inner-wrapper',
-          ...ons
+          onScroll (evnt) {
+            $xeTable.triggerBodyScrollEvent(evnt, fixedType)
+          }
         }, [
           fixedType
             ? renderEmptyElement($xeTable)

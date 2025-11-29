@@ -80,6 +80,9 @@ export function createInternalData (): TableInternalData {
     fullDataRowIdData: {},
     // 数据集（仅可视）
     visibleDataRowIdData: {},
+
+    footerFullDataRowData: {},
+
     // 渲染中缓存数据
     sourceDataRowIdData: {},
     fullColumnIdData: {},
@@ -631,100 +634,42 @@ export function getLastChildColumn (column: VxeTableDefines.ColumnInfo): VxeTabl
   return column
 }
 
-const lineOffsetSizes = {
-  mini: 3,
-  small: 2,
-  medium: 1,
-  large: 0
-}
-
-function countTreeExpandSize (prevRow: any, params: VxeTableDefines.CellRenderBodyParams) {
-  let count = 1
-  if (!prevRow) {
-    return count
-  }
-  const { $table } = params
-  const reactData = $table.reactData
-  const { treeExpandedFlag } = reactData
-  const internalData = $table.internalData
-  const { treeExpandedMaps } = internalData
-  const { computeTreeOpts } = $table.getComputeMaps()
-  const treeOpts = computeTreeOpts.value
-  const { transform, mapChildrenField } = treeOpts
-  const childrenField = treeOpts.children || treeOpts.childrenField
-  const rowChildren = prevRow[transform ? mapChildrenField : childrenField]
-  if (rowChildren && treeExpandedFlag && treeExpandedMaps[getRowid($table, prevRow)]) {
-    for (let index = 0; index < rowChildren.length; index++) {
-      count += countTreeExpandSize(rowChildren[index], params)
-    }
-  }
-  return count
-}
-
-export function getOffsetSize ($xeTable: VxeTableConstructor) {
-  const { computeSize } = $xeTable.getComputeMaps()
-  const vSize = computeSize.value
-  if (vSize) {
-    return lineOffsetSizes[vSize] || 0
-  }
-  return 0
-}
-
-export function calcTreeLine (params: VxeTableDefines.CellRenderBodyParams, prevRow: any) {
-  const { $table, row } = params
-  const tableProps = $table.props
-  const tableReactData = $table.reactData
-  const tableInternalData = $table.internalData
-
-  const { showOverflow } = tableProps
-  const { scrollYLoad } = tableReactData
-  const { fullAllDataRowIdData } = tableInternalData
-  const { computeRowOpts, computeCellOpts, computeDefaultRowHeight } = $table.getComputeMaps()
-  const rowOpts = computeRowOpts.value
-  const cellOpts = computeCellOpts.value
-  const defaultRowHeight = computeDefaultRowHeight.value
-  const rowid = getRowid($table, row)
-  const rowRest = fullAllDataRowIdData[rowid]
-  const currCellHeight = rowRest.resizeHeight || cellOpts.height || rowOpts.height || rowRest.height || defaultRowHeight
-  let expandSize = 1
-  if (prevRow) {
-    expandSize = countTreeExpandSize(prevRow, params)
-  }
-  let cellHeight = currCellHeight
-  const vnHeight = rowRest.height
-  if (scrollYLoad) {
-    if (!showOverflow) {
-      cellHeight = vnHeight || currCellHeight
-    }
-  }
-  return cellHeight * expandSize - (prevRow ? 1 : (12 - getOffsetSize($table)))
-}
-
 export function clearTableDefaultStatus ($xeTable: VxeTableConstructor & VxeTablePrivateMethods) {
   const { props, internalData } = $xeTable
+
   internalData.initStatus = false
-  $xeTable.clearSort()
-  $xeTable.clearCurrentRow()
-  $xeTable.clearCurrentColumn()
-  $xeTable.clearRadioRow()
-  $xeTable.clearRadioReserve()
-  $xeTable.clearCheckboxRow()
-  $xeTable.clearCheckboxReserve()
-  $xeTable.clearRowExpand()
-  $xeTable.clearTreeExpand()
-  $xeTable.clearTreeExpandReserve()
-  $xeTable.clearPendingRow()
+  const actionList = [
+    $xeTable.clearSort(),
+    $xeTable.clearCurrentRow(),
+    $xeTable.clearCurrentColumn(),
+    $xeTable.clearRadioRow(),
+    $xeTable.clearRadioReserve(),
+    $xeTable.clearCheckboxRow(),
+    $xeTable.clearCheckboxReserve(),
+    $xeTable.clearRowExpand(),
+    $xeTable.clearTreeExpand(),
+    $xeTable.clearTreeExpandReserve(),
+    $xeTable.clearPendingRow()
+  ]
   if ($xeTable.clearFilter) {
-    $xeTable.clearFilter()
+    actionList.push(
+      $xeTable.clearFilter()
+    )
   }
   if ($xeTable.clearSelected && (props.keyboardConfig || props.mouseConfig)) {
-    $xeTable.clearSelected()
+    actionList.push(
+      $xeTable.clearSelected()
+    )
   }
   if ($xeTable.clearCellAreas && props.mouseConfig) {
-    $xeTable.clearCellAreas()
-    $xeTable.clearCopyCellArea()
+    actionList.push(
+      $xeTable.clearCellAreas(),
+      $xeTable.clearCopyCellArea()
+    )
   }
-  return $xeTable.clearScroll()
+  return Promise.all(actionList).then(() => {
+    return $xeTable.clearScroll()
+  })
 }
 
 export function clearTableAllStatus ($xeTable: VxeTableConstructor & VxeTablePrivateMethods) {

@@ -16,6 +16,10 @@ hooks.add('tableMenuModule', {
     const { refElem, refTableFilter, refTableMenu } = $xeTable.getRefMaps()
     const { computeMouseOpts, computeIsContentMenu, computeMenuOpts } = $xeTable.getComputeMaps()
 
+    const $xeGrid = $xeTable.xeGrid
+    const $xeGantt = $xeTable.xeGantt
+    const $xeGGWrapper = $xeGrid || $xeGantt
+
     let menuMethods = {} as TableMenuMethods
     let menuPrivateMethods = {} as TableMenuPrivateMethods
 
@@ -38,7 +42,10 @@ hooks.add('tableMenuModule', {
             if (!visibleMethod || visibleMethod(params)) {
               evnt.preventDefault()
               $xeTable.updateZindex()
-              const el = refElem.value
+              const el = $xeGGWrapper ? $xeGGWrapper.getRefMaps().refElem.value : refElem.value
+              if (!el) {
+                return
+              }
               const tableRect = el.getBoundingClientRect()
               const { scrollTop, scrollLeft, visibleHeight, visibleWidth } = getDomNode()
 
@@ -225,7 +232,7 @@ hooks.add('tableMenuModule', {
               handleOpenMenuEvent(evnt, layout, params)
               $xeTable.dispatchEvent(eventType, params, evnt)
               return
-            } else if (getEventTargetNode(evnt, el, `vxe-table--${layout}-wrapper`, target => target.getAttribute('xid') === xID).flag) {
+            } else if (getEventTargetNode(evnt, el, `vxe-table--${layout}-wrapper`, target => target.getAttribute('xid') === xID).flag || (layout === 'body' && getEventTargetNode(evnt, el, 'vxe-table--empty-place-wrapper', target => target.getAttribute('xid') === xID).flag)) {
               if (menuOpts.trigger === 'cell') {
                 evnt.preventDefault()
               } else {
@@ -241,7 +248,7 @@ hooks.add('tableMenuModule', {
         menuMethods.closeMenu()
       },
       ctxMenuMouseoverEvent (evnt, item, child) {
-        const menuElem = evnt.currentTarget
+        const menuElem = evnt.currentTarget as HTMLDivElement
         const { ctxMenuStore } = reactData
         evnt.preventDefault()
         evnt.stopPropagation()
@@ -251,7 +258,7 @@ hooks.add('tableMenuModule', {
           ctxMenuStore.showChild = hasChildrenList(item)
           if (ctxMenuStore.showChild) {
             nextTick(() => {
-              const childWrapperElem = menuElem.nextElementSibling
+              const childWrapperElem = menuElem.nextElementSibling as HTMLDivElement
               if (childWrapperElem) {
                 const { boundingTop, boundingLeft, visibleHeight, visibleWidth } = getAbsolutePos(menuElem)
                 const posTop = boundingTop + menuElem.offsetHeight
@@ -294,7 +301,7 @@ hooks.add('tableMenuModule', {
         const $xeGantt = $xeTable.xeGantt
 
         // 如果一级菜单有配置 code 则允许点击，否则不能点击
-        if (!menu.disabled && (menu.code || !menu.children || !menu.children.length)) {
+        if (!menu.loading && !menu.disabled && (menu.code || !menu.children || !menu.children.length)) {
           const gMenuOpts = menus.get(menu.code)
           const params = Object.assign({}, internalData._currMenuParams, { menu, $table: $xeTable, $grid: $xeGrid, $gantt: $xeGantt, $event: evnt })
           const tmMethod = gMenuOpts ? (gMenuOpts.tableMenuMethod || gMenuOpts.menuMethod) : null

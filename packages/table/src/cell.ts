@@ -8,7 +8,7 @@ import { getSlotVNs } from '../../ui/src/vn'
 
 import type { VxeTableConstructor, VxeTableDefines, VxeTablePrivateMethods, VxeComponentSlotType } from '../../../types'
 
-const { getI18n, getIcon, renderer, formats, renderEmptyElement } = VxeUI
+const { getI18n, getIcon, renderer, renderEmptyElement } = VxeUI
 
 function renderTitlePrefixIcon (params: VxeTableDefines.CellRenderHeaderParams & { $table: VxeTableConstructor & VxeTablePrivateMethods }) {
   const { $table, column } = params
@@ -186,7 +186,8 @@ function renderTitleContent (params: VxeTableDefines.CellRenderHeaderParams & { 
   const { computeHeaderTooltipOpts } = $table.getComputeMaps()
   const { showHeaderOverflow: allColumnHeaderOverflow } = tableProps
   const { isRowGroupStatus } = tableReactData
-  const { showHeaderOverflow } = column
+  const { showHeaderOverflow, slots } = column
+  const titleSlot = slots ? slots.title : null
   const headerTooltipOpts = computeHeaderTooltipOpts.value
   const showAllTip = headerTooltipOpts.showAll
   const headOverflow = XEUtils.eqNull(showHeaderOverflow) ? allColumnHeaderOverflow : showHeaderOverflow
@@ -222,59 +223,32 @@ function renderTitleContent (params: VxeTableDefines.CellRenderHeaderParams & { 
       ...ons
     }, isRowGroupStatus && column.aggFunc && $table.getPivotTableAggregateRenderColTitles
       ? $table.getPivotTableAggregateRenderColTitles(column, titleVN)
-      : [
-          titleVN
-        ])
+      : titleSlot
+        ? $table.callSlot(titleSlot, params)
+        : [
+            titleVN
+          ])
   ]
 }
 
 function getFooterContent (params: VxeTableDefines.CellRenderFooterParams & { $table: VxeTableConstructor & VxeTablePrivateMethods }) {
-  const { $table, column, _columnIndex, items, row } = params
-  const { slots, editRender, cellRender, footerFormatter } = column
+  const { $table, column, row } = params
+  const { slots, editRender, cellRender } = column
   const renderOpts = editRender || cellRender
   const footerSlot = slots ? slots.footer : null
   if (footerSlot) {
     return $table.callSlot(footerSlot, params)
   }
-  let itemValue = ''
-  // 兼容老模式
-  if (XEUtils.isArray(items)) {
-    itemValue = items[_columnIndex]
-  } else {
-    itemValue = XEUtils.get(row, column.field)
-  }
-  const footParams = Object.assign(params, {
-    itemValue
-  })
-  if (footerFormatter) {
-    if (XEUtils.isFunction(footerFormatter)) {
-      return [
-        h('span', {
-          class: 'vxe-cell--label'
-        }, `${footerFormatter(footParams)}`)
-      ]
-    }
-    const isArr = XEUtils.isArray(footerFormatter)
-    const gFormatOpts = isArr ? formats.get(footerFormatter[0]) : formats.get(footerFormatter)
-    const footerFormatMethod = gFormatOpts ? gFormatOpts.tableFooterCellFormatMethod : null
-    if (footerFormatMethod) {
-      return [
-        h('span', {
-          class: 'vxe-cell--label'
-        }, `${isArr ? footerFormatMethod(footParams, ...footerFormatter.slice(1)) : footerFormatMethod(footParams)}`)
-      ]
-    }
-    return [
-      h('span', {
-        class: 'vxe-cell--label'
-      }, '')
-    ]
-  }
+  const itemValue = $table.getFooterCellLabel(row, column)
   if (renderOpts) {
     const compConf = renderer.get(renderOpts.name)
     if (compConf) {
       const rtFooter = compConf.renderTableFooter || compConf.renderFooter
       if (rtFooter) {
+        const footParams = Object.assign(params, {
+          cellValue: itemValue,
+          itemValue
+        })
         return getSlotVNs(rtFooter(renderOpts, footParams))
       }
     }
@@ -412,11 +386,9 @@ export const Cell = {
     const tableReactData = $table.reactData
     const tableInternalData = $table.internalData
     const { isRowGroupStatus } = tableReactData
-    const { computeEditOpts } = $table.getComputeMaps()
     const { editConfig } = tableProps
-    const editOpts = computeEditOpts.value
-    const { field, slots, editRender, cellRender, rowGroupNode, aggFunc } = column
-    const renderOpts = editConfig && isEnableConf(editOpts) && editRender ? editRender : cellRender
+    const { field, slots, editRender, cellRender, rowGroupNode, aggFunc, formatter } = column
+    const renderOpts = editConfig && isEnableConf(editRender) ? editRender : (isEnableConf(cellRender) ? cellRender : null)
     const defaultSlot = slots ? slots.default : null
     const gcSlot = slots ? (slots.groupContent || slots['group-content']) : null
     let cellValue: string | number | null = ''
@@ -425,8 +397,9 @@ export const Cell = {
       const { fullColumnFieldData } = tableInternalData
       const { computeAggregateOpts } = $table.getComputeMaps()
       const aggregateOpts = computeAggregateOpts.value
-      const { mode, showTotal, totalMethod, countFields, contentMethod, mapChildrenField } = aggregateOpts
-      const aggCalcMethod = aggregateOpts.calcValuesMethod || aggregateOpts.countMethod || aggregateOpts.aggregateMethod
+      const { mode, showTotal, totalMethod, countFields, contentMethod, formatValuesMethod, mapChildrenField } = aggregateOpts
+      const aggData = aggRow.aggData
+      const currAggData = aggData ? aggData[field] : null
       const groupField = aggRow.groupField
       const groupContent = aggRow.groupContent
       const childList = mapChildrenField ? (aggRow[mapChildrenField] || []) : []
@@ -467,16 +440,18 @@ export const Cell = {
       } else if ($table.getPivotTableAggregateCellAggValue) {
         cellValue = $table.getPivotTableAggregateCellAggValue(params)
       } else if (aggFunc === true || (countFields && countFields.includes(field))) {
-        if (aggCalcMethod) {
-          ctParams.aggValue = childCount
-          cellValue = `${aggCalcMethod(ctParams)}`
+        cellValue = currAggData ? currAggData.value : childCount
+        ctParams.aggValue = cellValue
+        if (formatValuesMethod) {
+          cellValue = formatValuesMethod(ctParams)
         }
       }
     } else {
       if (defaultSlot) {
         return renderCellBaseVNs(params, $table.callSlot(defaultSlot, params))
       }
-      if (renderOpts) {
+      // formatter > (renderTableCell | renderTableDefault)
+      if (renderOpts && !formatter) {
         const compConf = renderer.get(renderOpts.name)
         if (compConf) {
           const rtCell = compConf.renderTableCell || compConf.renderCell
@@ -523,7 +498,7 @@ export const Cell = {
     const { rowGroupExpandedFlag } = tableReactData
     const { rowGroupExpandedMaps } = tableInternalData
     const aggregateOpts = computeAggregateOpts.value
-    const { mode, padding, indent } = aggregateOpts
+    const { mode, padding, indent, showIcon, iconOpen, iconClose } = aggregateOpts
     const rowid = getRowid($table, row)
     const isExpand = !!rowGroupExpandedFlag && !!rowGroupExpandedMaps[rowid]
     return h('div', {
@@ -536,7 +511,7 @@ export const Cell = {
           }
         : undefined
     }, [
-      row.isAggregate
+      showIcon && row.isAggregate
         ? h('span', {
           class: 'vxe-row-group--node-btn',
           onClick (evnt: MouseEvent) {
@@ -544,7 +519,7 @@ export const Cell = {
           }
         }, [
           h('i', {
-            class: isExpand ? getIcon().TABLE_ROW_GROUP_OPEN : getIcon().TABLE_ROW_GROUP_CLOSE
+            class: isExpand ? (iconOpen || getIcon().TABLE_ROW_GROUP_OPEN) : (iconClose || getIcon().TABLE_ROW_GROUP_CLOSE)
           })
         ])
         : renderEmptyElement($table),
@@ -663,9 +638,9 @@ export const Cell = {
       return renderCellBaseVNs(params, $table.callSlot(defaultSlot, params))
     }
     const { seq } = params
-    const seqMethod = seqOpts.seqMethod
+    const seqMd = seqOpts.seqMethod
     return renderCellBaseVNs(params, [
-      h('span', `${formatText(seqMethod ? seqMethod(params) : treeConfig ? seq : (seqOpts.startIndex || 0) + (seq as number), 1)}`)
+      h('span', `${formatText(seqMd ? seqMd(params) : treeConfig ? seq : (seqOpts.startIndex || 0) + (seq as number), 1)}`)
     ])
   },
   renderDeepIndexCell (params: VxeTableDefines.CellRenderBodyParams & { $table: VxeTableConstructor & VxeTablePrivateMethods }) {
@@ -1081,38 +1056,41 @@ export const Cell = {
     const { computeSortOpts } = $table.getComputeMaps()
     const sortOpts = computeSortOpts.value
     const { showIcon, allowBtn, ascTitle, descTitle, iconLayout, iconAsc, iconDesc, iconVisibleMethod } = sortOpts
-    const { order } = column
+    const { order, slots } = column
     if (showIcon && (!iconVisibleMethod || iconVisibleMethod(params))) {
-      return [
-        h('span', {
-          class: ['vxe-cell--sort', `vxe-cell--sort-${iconLayout}-layout`]
-        }, [
-          h('i', {
-            class: ['vxe-sort--asc-btn', iconAsc || getIcon().TABLE_SORT_ASC, {
-              'sort--active': order === 'asc'
-            }],
-            title: XEUtils.eqNull(ascTitle) ? getI18n('vxe.table.sortAsc') : `${ascTitle || ''}`,
-            onClick: allowBtn
-              ? (evnt: Event) => {
-                  evnt.stopPropagation()
-                  $table.triggerSortEvent(evnt, column, 'asc')
-                }
-              : undefined
-          }),
-          h('i', {
-            class: ['vxe-sort--desc-btn', iconDesc || getIcon().TABLE_SORT_DESC, {
-              'sort--active': order === 'desc'
-            }],
-            title: XEUtils.eqNull(descTitle) ? getI18n('vxe.table.sortDesc') : `${descTitle || ''}`,
-            onClick: allowBtn
-              ? (evnt: Event) => {
-                  evnt.stopPropagation()
-                  $table.triggerSortEvent(evnt, column, 'desc')
-                }
-              : undefined
-          })
-        ])
-      ]
+      const sortSlot = slots ? slots.sort : null
+      return sortSlot
+        ? getSlotVNs($table.callSlot(sortSlot, params)) as VNode[]
+        : [
+            h('span', {
+              class: ['vxe-cell--sort', `vxe-cell--sort-${iconLayout}-layout`]
+            }, [
+              h('i', {
+                class: ['vxe-sort--asc-btn', iconAsc || getIcon().TABLE_SORT_ASC, {
+                  'sort--active': order === 'asc'
+                }],
+                title: XEUtils.eqNull(ascTitle) ? getI18n('vxe.table.sortAsc') : `${ascTitle || ''}`,
+                onClick: allowBtn
+                  ? (evnt: Event) => {
+                      evnt.stopPropagation()
+                      $table.triggerSortEvent(evnt, column, 'asc')
+                    }
+                  : undefined
+              }),
+              h('i', {
+                class: ['vxe-sort--desc-btn', iconDesc || getIcon().TABLE_SORT_DESC, {
+                  'sort--active': order === 'desc'
+                }],
+                title: XEUtils.eqNull(descTitle) ? getI18n('vxe.table.sortDesc') : `${descTitle || ''}`,
+                onClick: allowBtn
+                  ? (evnt: Event) => {
+                      evnt.stopPropagation()
+                      $table.triggerSortEvent(evnt, column, 'desc')
+                    }
+                  : undefined
+              })
+            ])
+          ]
     }
     return []
   },

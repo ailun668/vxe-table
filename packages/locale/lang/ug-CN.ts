@@ -89,7 +89,8 @@ export default {
       dragTip: 'يۆتكەش：{0}',
       resizeColTip: '宽：{0} 像素',
       resizeRowTip: '高：{0} 像素',
-      rowGroupContentTotal: '{0}（{1}）'
+      rowGroupContentTotal: '{0}（{1}）',
+      menuLoading: '加载中...'
     },
     grid: {
       selectOneRecord: 'كەم بولغاندا بىر تال ئۇچۇر تاللاڭ',
@@ -664,7 +665,8 @@ export default {
           fixedRight: 'ئوڭ ياندىكىنى توڭلىتىش',
           clearFilter: 'تاسقاشنى تازىلاش',
           textOption: 'تېكىست تاسقاش',
-          numberOption: 'سان تاسقاش'
+          numberOption: 'سان تاسقاش',
+          dateOption: '日期筛选'
         },
         popup: {
           title: 'ئىختىيارى تاسقاش ئۇسۇلى',
@@ -687,6 +689,28 @@ export default {
           include: 'ئۆز ئىچىگە ئالىدۇ',
           exclude: 'ئۆز ئىچىگە ئالمايدۇ',
           between: 'ئارىسىدا',
+          isAfter: '在以下日期之后',
+          eqAfter: '在以下日期之后或与之相同',
+          isBefore: '在以下日期之前',
+          eqBefore: '在以下日期之前或与之相同',
+          top10: '前10项',
+          aboveAverage: '高于平均值',
+          belowAverage: '低于平均值',
+          before: '之前',
+          after: '之后',
+          tomorrow: '明天',
+          today: '今天',
+          yesterday: '昨天',
+          nextWeek: '下周',
+          thisWeek: '本周',
+          lastWeek: '上周',
+          nextMonth: '下月',
+          thisMonth: '本月',
+          lastMonth: '上月',
+          nextYear: '明年',
+          thisYear: '今年',
+          lastYear: '去年',
+          yearToDate: '本年度截止到现在',
           custom: 'ئىختىيارى تاسقاش',
           insensitive: 'چوڭ-كىچىكلىكى ئايرىلمايدۇ',
           isSensitive: 'چوڭ-كىچىكلىكى ئايرىلىدۇ'
@@ -752,6 +776,9 @@ export default {
         include: 'ئۆز ئىچىگە ئالىدۇ',
         exclude: 'ئۆز ئىچىگە ئالمايدۇ',
         between: 'ئارىسىدا',
+        top10: '前10项',
+        aboveAverage: '高于平均值',
+        belowAverage: '低于平均值',
         custom: 'ئىختىيارى تاسقاش',
         insensitive: 'چوڭ-كىچىكلىكى ئايرىلمايدۇ',
         isSensitive: 'چوڭ-كىچىكلىكى ئايرىلىدۇ'
@@ -769,7 +796,8 @@ export default {
           fixedRight: 'ئوڭ ياندىكىنى توڭلىتىش',
           clearFilter: 'تاسقاشنى تازىلاش',
           textOption: 'تېكىست تاسقاش',
-          numberOption: 'سان تاسقاش'
+          numberOption: 'سان تاسقاش',
+          dateOption: '日期筛选'
         },
         popup: {
           title: 'ئىختىيارى تاسقاش ئۇسۇلى',

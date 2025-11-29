@@ -89,7 +89,8 @@ export default {
       dragTip: 'Bergerak: {0}',
       resizeColTip: 'Lebar: {0} piksel',
       resizeRowTip: 'Tinggi: {0} piksel',
-      rowGroupContentTotal: '{0}（{1}）'
+      rowGroupContentTotal: '{0}（{1}）',
+      menuLoading: '加载中...'
     },
     grid: {
       selectOneRecord: 'Sila pilih sekurang -kurangnya satu rekod!',
@@ -664,7 +665,8 @@ export default {
           fixedRight: 'Membekukan sebelah kanan',
           clearFilter: 'Penapis jelas',
           textOption: 'Penapisan teks',
-          numberOption: 'Penapisan berangka'
+          numberOption: 'Penapisan berangka',
+          dateOption: '日期筛选'
         },
         popup: {
           title: 'Kaedah penapisan tersuai',
@@ -687,6 +689,28 @@ export default {
           include: 'Termasuk',
           exclude: 'Tidak termasuk',
           between: 'Antara',
+          isAfter: '在以下日期之后',
+          eqAfter: '在以下日期之后或与之相同',
+          isBefore: '在以下日期之前',
+          eqBefore: '在以下日期之前或与之相同',
+          top10: '前10项',
+          aboveAverage: '高于平均值',
+          belowAverage: '低于平均值',
+          before: '之前',
+          after: '之后',
+          tomorrow: '明天',
+          today: '今天',
+          yesterday: '昨天',
+          nextWeek: '下周',
+          thisWeek: '本周',
+          lastWeek: '上周',
+          nextMonth: '下月',
+          thisMonth: '本月',
+          lastMonth: '上月',
+          nextYear: '明年',
+          thisYear: '今年',
+          lastYear: '去年',
+          yearToDate: '本年度截止到现在',
           custom: 'Penapisan tersuai',
           insensitive: 'Kes tidak sensitif',
           isSensitive: 'kes sensitif'
@@ -752,6 +776,9 @@ export default {
         include: 'Termasuk',
         exclude: 'Tidak termasuk',
         between: 'Antara',
+        top10: '前10项',
+        aboveAverage: '高于平均值',
+        belowAverage: '低于平均值',
         custom: 'Penapisan tersuai',
         insensitive: 'Kes tidak sensitif',
         isSensitive: 'kes sensitif'
@@ -769,7 +796,8 @@ export default {
           fixedRight: 'Membekukan ke kanan',
           clearFilter: 'Penapis jelas',
           textOption: 'Penapisan teks',
-          numberOption: 'Penapisan berangka'
+          numberOption: 'Penapisan berangka',
+          dateOption: '日期筛选'
         },
         popup: {
           title: 'Kaedah penapisan tersuai',
